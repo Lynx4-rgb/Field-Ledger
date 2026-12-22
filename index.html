@@ -1293,6 +1293,10 @@ body.theme-arctic{ --fig-floor-top:rgba(0,0,0,.06); --fig-wall:rgba(0,0,0,.06); 
 .mission-modal.complete .ms-bigtick path{ animation:ms-draw .45s .55s ease forwards; }
 #welcomeQuote.colonel-says{ font-style:normal; }
 @media (max-width:640px){ .ms-title{ font-size:26px; } .ms-done-text, .ms-input{ font-size:15px; } }
+/* Colonel's Assessment / Commendation */
+#colonelAdviceText .ca-line{ display:block; text-align:left; line-height:1.5; padding:10px 12px; border-radius:10px; margin:0 0 8px; background:rgba(255,255,255,.04); border-left:3px solid var(--c-red, #b23a3a); }
+#colonelAdviceText .ca-line.praise{ border-left-color:var(--c-gold); }
+#colonelAdviceText .ca-line:only-child{ text-align:center; border-left:none; background:none; padding:0; }
 
 /* =========================================================
    DESIGNS — each changes type, shapes, layout & navigation
@@ -3651,16 +3655,7 @@ function generateContextualAdvice(){
   if(avg >= 90) return `You're averaging ${avg}% across the board this week. That's the standard — hold it.`;
   return null;
 }
-function maybeShowColonelOverlay(){
-  let advice = generateContextualAdvice();
-  if(!advice || Math.random() > 0.15) return false;
-  if(data.userName && Math.random() < 0.4){
-    advice = `${data.userName}, ${advice.charAt(0).toLowerCase()}${advice.slice(1)}`;
-  }
-  document.getElementById('colonelAdviceText').textContent = advice;
-  document.getElementById('colonelOverlay').classList.add('show');
-  return true;
-}
+
 document.getElementById('colonelOverlayClose').addEventListener('click', ()=>{
   document.getElementById('colonelOverlay').classList.remove('show');
 });
@@ -5659,6 +5654,11 @@ function screenFloor(){
   const side = p ? Math.max(0, Math.round(p.getBoundingClientRect().left)) : 12;
   return window.innerHeight - side;
 }
+function panelShift(el){
+  const p = el && el.closest ? el.closest('.panel') : null; if(!p) return 0;
+  const t = getComputedStyle(p).transform; if(!t || t === 'none') return 0;
+  try{ return new DOMMatrixReadOnly(t).m42 || 0; }catch(e){ return 0; }
+}
 function readingHeroFitHeight(){
   // How tall the Reading picture must be so Ministry Books ends at the bottom of the screen.
   const rp = document.getElementById('panel-reading');
@@ -5666,19 +5666,43 @@ function readingHeroFitHeight(){
   const wasActive = rp.classList.contains('active');
   const active = document.querySelector('.panel.active');
   if(!wasActive){
-    rp.style.cssText = `display:block;position:absolute;visibility:hidden;animation:none;left:${active.getBoundingClientRect().left}px;top:${active.getBoundingClientRect().top + window.scrollY}px;width:${active.offsetWidth}px;`;
+    rp.style.cssText = `display:block;position:absolute;visibility:hidden;animation:none;left:${active.getBoundingClientRect().left}px;top:${active.getBoundingClientRect().top + window.scrollY - panelShift(active)}px;width:${active.offsetWidth}px;`;
   }
   const cur = hero.getBoundingClientRect().height;
-  const bottom = card.getBoundingClientRect().bottom + window.scrollY;
+  const bottom = card.getBoundingClientRect().bottom + window.scrollY - (wasActive ? panelShift(card) : 0);
   if(!wasActive) rp.style.cssText = '';
   return Math.max(96, Math.min(320, cur - (bottom - screenFloor())));
 }
 let fitSettleTimer = null;
+// Once a tab's picture height has been worked out for this screen size, reuse it — so the picture
+// doesn't nudge up or down each time you switch tabs. Recalculated on rotation/resize and each new day.
+let fitCache = null;
+function fitKey(panel){ return [panel.id, innerWidth, innerHeight, document.body.classList.contains('hellweek') ? 'h' : '', dateKey(todayMidnight())].join('|'); }
+function fitCacheLoad(){ if(!fitCache){ try{ fitCache = JSON.parse(localStorage.getItem('fl-fit') || '{}') || {}; }catch(e){ fitCache = {}; } } return fitCache; }
+function fitCacheSave(panel){
+  const hero = panel.querySelector('.hero'); if(!hero) return;
+  const c = fitCacheLoad(), today = dateKey(todayMidnight());
+  Object.keys(c).forEach(k=>{ if(!k.endsWith(today)) delete c[k]; });
+  c[fitKey(panel)] = { h: hero.style.height || '', g: panel.style.getPropertyValue('--wk-gap') || '' };
+  try{ localStorage.setItem('fl-fit', JSON.stringify(c)); }catch(e){}
+}
 function fitFirstScreen(settling){
+  const panel = document.querySelector('.panel.active');
+  if(!settling && panel && isPhone()){
+    const hit = fitCacheLoad()[fitKey(panel)];
+    if(hit){
+      const hero = panel.querySelector('.hero');
+      if(hero && hit.h) hero.style.height = hit.h;
+      if(hit.g) panel.style.setProperty('--wk-gap', hit.g);
+      return;
+    }
+  }
   // Titles, fonts and pictures can nudge the layout a moment later, so check once more after it settles.
   if(!settling){ clearTimeout(fitSettleTimer); fitSettleTimer = setTimeout(()=>{ if(window.scrollY < 20) fitFirstScreen(true); }, 250); }
   fitFirstScreenNow();
+  if(settling && panel && isPhone()) fitCacheSave(panel);
 }
+window.addEventListener('resize', ()=>{ fitCache = {}; try{ localStorage.removeItem('fl-fit'); }catch(e){} });
 function fitFirstScreenNow(){
   const panel = document.querySelector('.panel.active');
   if(!panel) return;
@@ -5692,7 +5716,7 @@ function fitFirstScreenNow(){
     if(panel.id === 'panel-workouts'){
       const card = document.querySelector('#workoutList .wk-day.focus') || document.querySelector('#workoutList .wk-day');
       if(card){
-        const at = g=>{ panel.style.setProperty('--wk-gap', g+'px'); return card.getBoundingClientRect().bottom + window.scrollY; };
+        const at = g=>{ panel.style.setProperty('--wk-gap', g+'px'); return card.getBoundingClientRect().bottom + window.scrollY - panelShift(card); };
         const b0 = at(0), b1 = at(10), slope = (b1 - b0)/10 || 1;
         const g = Math.max(0, Math.min(40, (screenFloor() - b0)/slope));
         panel.style.setProperty('--wk-gap', g.toFixed(1) + 'px');
@@ -5703,7 +5727,7 @@ function fitFirstScreenNow(){
   const target = document.getElementById('block-summary');
   if(!target || !target.offsetParent) return;
   const cur = hero.getBoundingClientRect().height;
-  const bottom = target.getBoundingClientRect().bottom + window.scrollY;
+  const bottom = target.getBoundingClientRect().bottom + window.scrollY - panelShift(target);
   const next = Math.max(96, Math.min(320, cur - (bottom - screenFloor())));
   if(Math.abs(next - cur) > 1) hero.style.height = next + 'px';
 }
@@ -7960,6 +7984,137 @@ async function writeSharedMission(){
   }catch(e){ console.warn('Could not share the mission statement', e); }
 }
 
+/* ---------- Colonel's Assessment: only when there's a real pattern ----------
+   The small pop-ups carry day-to-day talk. The Assessment comes up only when the record shows a clear
+   pattern — a KPI you're struggling with, or a run of good work worth a commendation.
+   Each pattern is shown once. If it clears up and stays clear for a week, and later comes back,
+   that's a new pattern and the Colonel may raise it again. */
+const ASSESS_KPIS = [
+  {key:'ministry', name:'ministry reading', fn:d=> readingMinistryPct(d), tip:'Try reading earlier in the evening, straight after dinner.'},
+  {key:'bible', name:'Bible reading', fn:d=> biblePct(d), tip:'Get the morning chapters done before anything else.'},
+  {key:'workouts', name:'training', fn:d=> workoutsApplicable(d) ? workoutPct(d) : null, tip:'Lay your kit out the night before — it removes the biggest excuse.'}
+];
+function workoutsApplicable(dates){
+  return dates.some(d=> !hellWeekBlocksWorkouts(d) && getActiveSlots(d).some(s=> getScheduleCell(d, s).type !== 'dash'));
+}
+// Completed days only: today isn't over, so it never counts against you.
+function assessDays(n, offset){ return rangeDatesOffset(n, 1 + (offset||0)).filter(d=> d >= getStartDate()); }
+function assessPct(k, dates){ if(!dates.length) return null; const v = k.fn(dates); return v == null ? null : Math.round(v*100); }
+function slotMissStreak(dow, slot){
+  // Consecutive missed sessions in this weekly slot, newest first, ignoring today (it may still happen).
+  const today = todayMidnight(), start = getStartDate();
+  let d = addDays(today, -1); while(d.getDay() !== dow) d = addDays(d, -1);
+  let misses = 0;
+  while(d >= start){
+    const cell = getScheduleCell(d, slot);
+    if(cell.type === 'dash' || hellWeekBlocksWorkouts(d)) break;
+    if(isSlotDone(ensureDay(dateKey(d)), slot)) break;
+    misses++; d = addDays(d, -7);
+  }
+  return misses;
+}
+function generateAssessments(){
+  if(allTimeDates().length < 10) return [];
+  const out = [];
+  const add = (key, kind, prio, text, group, name)=> out.push({key, kind, prio, text, group, name});
+  const d3 = assessDays(3), d7 = assessDays(7), p7 = assessDays(7, 7), d14 = assessDays(14), p14 = assessDays(14, 14), d30 = assessDays(30);
+  const now7 = {};
+  ASSESS_KPIS.forEach(k=>{
+    const c3 = assessPct(k, d3), c7 = assessPct(k, d7), b7 = assessPct(k, p7), c14 = assessPct(k, d14), b14 = assessPct(k, p14);
+    now7[k.key] = c7;
+    if(c3 === 0 && d3.length === 3) add('zero3:'+k.key, 'struggle', 1, `Nothing logged for ${k.name} in three days running. That's not a slip any more, that's a pattern. ${k.tip}`, 'zero3', k.name);
+    else if(c7 != null && c7 < 50 && d7.length >= 7) add('low7:'+k.key, 'struggle', 2, `${k.name.charAt(0).toUpperCase()+k.name.slice(1)} is at ${c7}% over the past week. That's well short of the standard. ${k.tip}`);
+    else if(c14 != null && b14 != null && p14.length >= 14 && b14 - c14 >= 25 && c7 < 80) add('drop:'+k.key, 'struggle', 3, `Your ${k.name} has slipped from ${b14}% to ${c14}% over the last fortnight. Catch it now, before it sets in.`);
+    if(c7 != null && b7 != null && p7.length >= 7 && b7 <= 60 && c7 >= 85) add('up:'+k.key, 'praise', 2, `Your ${k.name} has gone from ${b7}% to ${c7}% in a week. That's how a soldier answers a bad stretch. Well done.`, 'up', k.name);
+  });
+  // A particular session missed week after week.
+  if(d7.length >= 7) for(let dow=0; dow<7; dow++){
+    ['am','pm'].forEach(slot=>{
+      const ref = (()=>{ let d = addDays(todayMidnight(), -1); while(d.getDay() !== dow) d = addDays(d, -1); return d; })();
+      const cell = getScheduleCell(ref, slot);
+      if(cell.type === 'dash') return;
+      const m = slotMissStreak(dow, slot);
+      if(m >= 3) add(`miss:${dow}:${slot}`, 'struggle', 1, `You've missed your ${DAY_LABELS_FULL[dow]} ${slot.toUpperCase()} ${cell.text} ${m} weeks running. Don't let it become a habit.`);
+    });
+  }
+  // One reading group lagging well behind the others.
+  if(d7.length >= 7){
+    const g = READING_GROUPS.map(gr=>{ let s=0,t=0; d7.forEach(d=>{ const day=ensureDay(dateKey(d)); gr.books.forEach(b=>{ const tg=getBookTarget(b,d); s+=Math.min(day.reading[b],tg); t+=tg; }); }); return {label:gr.label, pct: t? Math.round(s/t*100) : 0}; }).sort((a,b)=> b.pct-a.pct);
+    const hi = g[0], lo = g[g.length-1];
+    if(hi.pct - lo.pct >= 30 && lo.pct < 70) add('gap:'+lo.label, 'struggle', 3, `Your ${hi.label} reading is strong at ${hi.pct}%, but ${lo.label} reading is only ${lo.pct}%. Try swapping the order you tackle them in.`);
+  }
+  // Commendations.
+  const vals7 = ASSESS_KPIS.map(k=> now7[k.key]).filter(v=> v != null);
+  if(d7.length >= 7 && vals7.length && vals7.every(v=> v >= 100)) add('perfect7', 'praise', 1, `A full week at 100% across every KPI. Not one thing left undone. That is the standard — exactly as it should be.`);
+  else if(d7.length >= 7 && vals7.length && vals7.every(v=> v >= 90)) add('strong7', 'praise', 2, `Over ${Math.min(...vals7)}% on every KPI this past week. Consistent, disciplined work. Hold that line.`);
+  if(d30.length >= 30){
+    const v30 = ASSESS_KPIS.map(k=> assessPct(k, d30)).filter(v=> v != null);
+    if(v30.length && v30.every(v=> v >= 85)) add('strong30', 'praise', 3, `A full month above ${Math.min(...v30)}% on every KPI. That isn't a good week — that's who you are becoming.`);
+  }
+  return out;
+}
+function colonelSeenStore(){
+  let s = data.colonelSeen;
+  if(!s || typeof s !== 'object') s = {};
+  Object.keys(s).forEach(k=>{ if(!s[k] || typeof s[k] !== 'object') delete s[k]; }); // drop the old text-keyed records
+  data.colonelSeen = s; return s;
+}
+function maybeShowColonelOverlay(){
+  const found = generateAssessments();
+  const seen = colonelSeenStore(), today = dateKey(todayMidnight());
+  const activeKeys = new Set(found.map(f=> f.key));
+  let changed = false;
+  // Patterns still present: keep them marked as seen. Patterns gone for a week: forget, so a later return counts as new.
+  Object.keys(seen).forEach(k=>{
+    if(activeKeys.has(k)){ if(seen[k].last !== today){ seen[k].last = today; changed = true; } }
+    else if(daysBetweenKeys(seen[k].last, today) > 7){ delete seen[k]; changed = true; }
+  });
+  const fresh = mergeAssessments(found.filter(f=> !seen[f.key])).sort((a,b)=> (a.kind===b.kind ? a.prio-b.prio : (a.kind==='struggle' ? -1 : 1))).slice(0, 3);
+  if(!fresh.length){ if(changed) scheduleSave(); return false; }
+  found.filter(f=> !seen[f.key]).forEach(f=>{ seen[f.key] = {seen: today, last: today}; }); // anything beyond the three counts as delivered too
+  scheduleSave();
+  const praiseOnly = fresh.every(f=> f.kind === 'praise');
+  const card = document.querySelector('#colonelOverlay .colonel-card');
+  card.querySelector('h2').textContent = praiseOnly ? "Colonel's Commendation" : "Colonel's Assessment";
+  card.classList.toggle('commend', praiseOnly);
+  const lines = fresh.map((f,i)=>{
+    let t = f.text;
+    if(i === 0 && data.userName) t = `${data.userName}, ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+    return `<span class="ca-line ${f.kind}">${escapeHtml(t)}</span>`;
+  });
+  document.getElementById('colonelAdviceText').innerHTML = lines.join('');
+  document.getElementById('colonelOverlayClose').textContent = praiseOnly ? 'Thank you, sir' : 'Understood';
+  document.getElementById('colonelOverlay').classList.add('show');
+  return true;
+}
+function listNames(n){ return n.length < 2 ? n[0] : n.slice(0,-1).join(', ') + ' and ' + n[n.length-1]; }
+function mergeAssessments(list){
+  // Several KPIs with the same pattern read better as one line.
+  const out = [], groups = {};
+  list.forEach(f=>{ if(f.group){ (groups[f.group] = groups[f.group] || []).push(f); } else out.push(f); });
+  Object.entries(groups).forEach(([g, fs])=>{
+    if(fs.length === 1) return out.push(fs[0]);
+    const names = listNames(fs.map(f=> f.name));
+    const text = g === 'zero3'
+      ? `Nothing logged for ${names} in three days running. That's not a slip any more, that's a pattern. Get back on it today.`
+      : `Your ${names} have all turned round sharply this past week. That's how a soldier answers a bad stretch. Well done.`;
+    out.push({key: fs[0].key, kind: fs[0].kind, prio: Math.min(...fs.map(f=> f.prio)), text});
+  });
+  return out;
+}
+function daysBetweenKeys(a, b){
+  if(!a) return 999;
+  return Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000);
+}
+function colonelAssessOnEntry(){
+  // Shortly after you come in: if a new pattern has appeared and nothing else is on screen, the Colonel raises it.
+  setTimeout(()=>{
+    if(document.querySelector('.modal-overlay.show, .chevron-overlay-bg.show, #missionModal.show, .welcome-overlay')) return;
+    const active = document.querySelector('.panel.active');
+    if(active && active.id === 'panel-dashboard') maybeShowColonelOverlay();
+  }, 2600);
+}
+
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ---------- Gauges ---------- */
@@ -9018,7 +9173,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
     if(tab.dataset.tab==='training'){ wireTraining(); renderTraining(); }
     window.scrollTo({top:0});
     if(tab.dataset.tab==='workouts') wkScrollToFocus(false);
-    requestAnimationFrame(()=>{ fitFirstScreen(); fitFirstScreen(); fitTitles(); wkArmReturn(); });
+    requestAnimationFrame(()=>{ fitTitles(); fitFirstScreen(); fitFirstScreen(); wkArmReturn(); });
     document.getElementById('weeknavBar').style.display = ['reading','workouts'].includes(tab.dataset.tab) ? 'flex' : 'none';
     if(tab.dataset.tab === 'dashboard'){
       if(!maybeShowColonelOverlay()) maybeShowQuote('dashboard');
@@ -9048,6 +9203,7 @@ function finishWelcomeNow(){
   setTimeout(checkForUpdateNotice, 900);
   startAutoPush();
   duckOpeningSound();
+  colonelAssessOnEntry();
 }
 
 function showWelcome(){
