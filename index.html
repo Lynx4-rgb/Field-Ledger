@@ -7957,32 +7957,80 @@ function checkboxXP(){
 const MISSION_SHARED_PATH = 'mission.json';
 function missionSharedUrl(){ const c = getGithubConfig(); return `https://api.github.com/repos/${c.username}/${c.repo}/contents/${MISSION_SHARED_PATH}`; }
 function missionGhHeaders(){ return { 'Accept':'application/vnd.github+json', 'Authorization':`Bearer ${getGithubConfig().token}`, 'X-GitHub-Api-Version':'2022-11-28' }; }
+let missionSharedSha = null;   // remembered from the last read, so finishing needs just one quick save
 async function readSharedMission(){
   if(!syncConfigured()) return null;
-  try{
-    const r = await fetch(missionSharedUrl(), { headers: missionGhHeaders(), cache:'no-store' });
-    if(!r.ok) return null;
-    const j = await r.json();
-    const m = JSON.parse(decodeURIComponent(escape(atob((j.content||'').replace(/\n/g,'')))));
-    if(m && m.date === missionToday() && !missionDoneToday()){
-      data.mission = { date:m.date, at:m.at, device:m.device || 'phone', app:m.app || 'Ops Scheduler' };
-      scheduleSave();
-      refreshWelcomeMission();
-    }
-    return m;
-  }catch(e){ return null; }
+  for(let attempt=0; attempt<3; attempt++){   // a phone waking up often has no network for a second or two
+    try{
+      const r = await fetch(missionSharedUrl(), { headers: missionGhHeaders(), cache:'no-store' });
+      if(r.status === 404){ missionSharedSha = null; return null; }
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const j = await r.json();
+      missionSharedSha = j.sha || null;
+      const m = JSON.parse(decodeURIComponent(escape(atob((j.content||'').replace(/\n/g,'')))));
+      if(m && m.date === missionToday() && !missionDoneToday()){
+        data.mission = { date:m.date, at:m.at, device:m.device || 'phone', app:m.app || 'Ops Scheduler' };
+        scheduleSave();
+        refreshWelcomeMission();
+        missionDoneElsewhere();
+      }
+      return m;
+    }catch(e){ await new Promise(r=> setTimeout(r, 1500)); }
+  }
+  return null;
 }
+const MISSION_PENDING_KEY = 'fl-mission-share-pending';
 async function writeSharedMission(){
   if(!syncConfigured() || !data.mission) return;
-  try{
-    let sha;
-    const g = await fetch(missionSharedUrl(), { headers: missionGhHeaders(), cache:'no-store' });
-    if(g.ok) sha = (await g.json()).sha;
-    const body = { message:'Mission statement completed', content: btoa(unescape(encodeURIComponent(JSON.stringify({ ...data.mission, app:'Field Ledger' })))) };
+  const rec = { ...data.mission, app:'Field Ledger' };
+  try{ localStorage.setItem(MISSION_PENDING_KEY, JSON.stringify(rec)); }catch(e){}
+  const put = sha=>{
+    const body = { message:'Mission statement completed (Field Ledger)', content: btoa(unescape(encodeURIComponent(JSON.stringify(rec)))) };
     if(sha) body.sha = sha;
-    await fetch(missionSharedUrl(), { method:'PUT', headers:{ ...missionGhHeaders(), 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+    // keepalive: the save still goes through if you switch straight to the Ops Scheduler
+    return fetch(missionSharedUrl(), { method:'PUT', keepalive:true, headers:{ ...missionGhHeaders(), 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+  };
+  try{
+    let r = await put(missionSharedSha);
+    if(!r.ok){   // the file changed since it was read (or was never read): fetch its current version and try once more
+      const g = await fetch(missionSharedUrl(), { headers: missionGhHeaders(), cache:'no-store' });
+      missionSharedSha = g.ok ? (await g.json()).sha : null;
+      r = await put(missionSharedSha);
+    }
+    if(r.ok){
+      try{ missionSharedSha = (await r.json()).content.sha; }catch(e){}
+      try{ localStorage.removeItem(MISSION_PENDING_KEY); }catch(e){}
+    } else console.warn('Could not share the mission statement (HTTP '+r.status+')');
   }catch(e){ console.warn('Could not share the mission statement', e); }
 }
+// If a share didn't get through (no signal, app closed too quickly), send it the next time the app is open.
+function retryPendingMissionShare(){
+  let rec = null; try{ rec = JSON.parse(localStorage.getItem(MISSION_PENDING_KEY) || 'null'); }catch(e){}
+  if(!rec) return;
+  if(rec.date !== missionToday()){ try{ localStorage.removeItem(MISSION_PENDING_KEY); }catch(e){} return; }
+  if(missionDoneToday()) writeSharedMission();
+}
+// Done in the Ops Scheduler while this screen was waiting: let you straight in.
+function missionDoneElsewhere(){
+  const m = document.getElementById('missionModal');
+  if(!m || !m.classList.contains('show') || m.classList.contains('complete')) return;
+  m.classList.remove('show','checking');
+  refreshWelcomeMission();
+}
+function missionRecheck(){
+  if(document.hidden || !data || missionDoneToday()) return;
+  const m = document.getElementById('missionModal');
+  const waiting = (m && m.classList.contains('show')) || document.getElementById('welcomeOverlay');
+  if(waiting && !window._missionRechecking){
+    window._missionRechecking = true;
+    readSharedMission().finally(()=>{ window._missionRechecking = false; });
+  }
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ missionRecheck(); retryPendingMissionShare(); } });
+window.addEventListener('focus', missionRecheck);
+window.addEventListener('online', ()=>{ missionRecheck(); retryPendingMissionShare(); });
+setInterval(missionRecheck, 15000);
+setTimeout(retryPendingMissionShare, 4000);
 
 /* ---------- Colonel's Assessment: only when there's a real pattern ----------
    The small pop-ups carry day-to-day talk. The Assessment comes up only when the record shows a clear
