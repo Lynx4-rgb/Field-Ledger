@@ -1,0 +1,196 @@
+{
+  "_help": "Edit activities in 'blocks'. Each entry: {\"t\":\"HH:MM\",\"a\":\"Activity\"}; it runs until the next entry. Add \"end\":\"HH:MM\" only if it finishes before the next one starts - the gap shows as Free time. Keep the quotes and commas exactly as they are.",
+  "name": "Kentley",
+  "theme": "auto",
+  "overnight": {
+    "start": "22:00",
+    "end": "04:30",
+    "label": "Light off"
+  },
+  "freeTime": "Free time",
+  "days": {
+    "mon": {
+      "label": "Mon/Tues schedule",
+      "blocks": [
+        "weekdayMorning",
+        "weekdayMidday",
+        "eveningMonTue"
+      ]
+    },
+    "tue": {
+      "label": "Mon/Tues schedule",
+      "blocks": [
+        "weekdayMorning",
+        "weekdayMidday",
+        "eveningMonTue"
+      ]
+    },
+    "wed": {
+      "label": "Wednesday schedule",
+      "blocks": [
+        "weekdayMorning",
+        "weekdayMidday",
+        "eveningWed"
+      ]
+    },
+    "thu": {
+      "label": "Thursday schedule",
+      "blocks": [
+        "weekdayMorning",
+        "weekdayMidday",
+        "eveningThu"
+      ]
+    },
+    "fri": {
+      "label": "Friday schedule",
+      "blocks": [
+        "weekdayMorning",
+        "weekdayMidday",
+        "eveningFri"
+      ]
+    },
+    "sat": {
+      "label": "Saturday schedule",
+      "wake": "06:30",
+      "blocks": [
+        "saturday"
+      ]
+    },
+    "sun": {
+      "label": "Lord's Day schedule",
+      "blocks": [
+        "lordsDay"
+      ]
+    }
+  },
+  "blocks": {
+    "weekdayMorning": [
+      { "t": "04:30", "a": "Wake up" },
+      { "t": "04:35", "a": "Dress & head outside" },
+      { "t": "04:40", "a": "20min walk" },
+      { "t": "05:00", "a": "Shower" },
+      { "t": "05:10", "a": "Breakfast and Bible 2ch" },
+      { "t": "05:25", "a": "Commitments & goals" },
+      { "t": "05:30", "a": "Ministry reading 2 books" },
+      { "t": "05:45", "a": "Travel to work" },
+      { "t": "06:00", "a": "Arrive at work" },
+      { "t": "06:05", "a": "30min learning" },
+      { "t": "06:35", "a": "House review" },
+      { "t": "06:45", "a": "Work" }
+    ],
+    "weekdayMidday": [
+      { "t": "12:15", "a": "Lunch" },
+      { "t": "12:25", "a": "Bible 1ch" },
+      { "t": "12:30", "a": "Ministry 1 book" },
+      { "t": "12:35", "a": "10min walk" },
+      { "t": "12:45", "a": "Work" },
+      { "t": "17:00", "a": "Leave work" }
+    ],
+    "eveningMonTue": [
+      { "t": "17:30", "a": "30min workout" },
+      { "t": "18:00", "a": "Shower" },
+      { "t": "18:10", "a": "Bible 1ch" },
+      { "t": "18:15", "a": "Ministry 1 book" },
+      { "t": "18:20", "a": "Dinner" },
+      { "t": "18:35", "a": "Piano" },
+      { "t": "18:50", "a": "Travel to meeting" },
+      { "t": "19:00", "a": "Meeting" },
+      { "t": "19:30", "end": "19:45", "a": "Piano" },
+      { "t": "20:00", "a": "Planned schedule" },
+      { "t": "21:00", "a": "Wrist exercise" },
+      { "t": "21:05", "a": "Teeth & bed" },
+      { "t": "21:10", "a": "Non-fiction" },
+      { "t": "21:40", "a": "Ministry 2 books" },
+      { "t": "21:55", "a": "Bible 1ch" },
+      { "t": "22:00", "a": "Light off" }
+    ],
+    "eveningWed": [
+      { "t": "17:30", "a": "30min workout" },
+      { "t": "18:00", "a": "Shower" },
+      { "t": "18:10", "a": "Bible 1ch" },
+      { "t": "18:15", "a": "Ministry 1 book" },
+      { "t": "18:20", "end": "18:35", "a": "Dinner" },
+      { "t": "18:40", "a": "Travel to meeting" },
+      { "t": "19:00", "a": "Meeting" },
+      { "t": "19:45", "a": "Piano" },
+      { "t": "20:00", "a": "Planned schedule" },
+      { "t": "21:00", "a": "Wrist exercise" },
+      { "t": "21:05", "a": "Teeth & bed" },
+      { "t": "21:10", "a": "Non-fiction" },
+      { "t": "21:40", "a": "Ministry 2 books" },
+      { "t": "21:55", "a": "Bible 1ch" },
+      { "t": "22:00", "a": "Light off" }
+    ],
+    "eveningThu": [
+      { "t": "17:30", "a": "1hr Ruck" },
+      { "t": "18:30", "a": "Shower" },
+      { "t": "18:35", "a": "Bible 1ch" },
+      { "t": "18:40", "a": "Ministry 1 book" },
+      { "t": "18:45", "end": "19:15", "a": "Piano" },
+      { "t": "20:00", "a": "Planned schedule" },
+      { "t": "21:00", "a": "Wrist exercise" },
+      { "t": "21:05", "a": "Teeth & bed" },
+      { "t": "21:10", "a": "Non-fiction" },
+      { "t": "21:40", "a": "Ministry 2 books" },
+      { "t": "21:55", "a": "Bible 1ch" },
+      { "t": "22:00", "a": "Light off" }
+    ],
+    "eveningFri": [
+      { "t": "17:30", "a": "30min workout" },
+      { "t": "18:00", "a": "Shower" },
+      { "t": "18:10", "a": "Travel to meeting" },
+      { "t": "18:30", "a": "Meeting" },
+      { "t": "19:15", "a": "Bible 1ch" },
+      { "t": "19:20", "end": "19:25", "a": "Ministry 1 book" },
+      { "t": "19:30", "a": "Piano" },
+      { "t": "20:00", "a": "Planned schedule" },
+      { "t": "21:00", "a": "Wrist exercise" },
+      { "t": "21:05", "a": "Teeth & bed" },
+      { "t": "21:10", "a": "Non-fiction" },
+      { "t": "21:40", "a": "Ministry 2 books" },
+      { "t": "21:55", "a": "Bible 1ch" },
+      { "t": "22:00", "a": "Light off" }
+    ],
+    "saturday": [
+      { "t": "06:30", "a": "Wake up" },
+      { "t": "06:45", "a": "Prayer & Bible reading 3ch" },
+      { "t": "07:15", "a": "Ministry reading 3 books" },
+      { "t": "07:45", "a": "Commitments & goals" },
+      { "t": "08:00", "a": "Workout" },
+      { "t": "09:30", "a": "Shower" },
+      { "t": "09:45", "a": "Breakfast" },
+      { "t": "10:15", "a": "House review" },
+      { "t": "10:30", "a": "Piano" },
+      { "t": "11:00", "a": "Travel to meeting" },
+      { "t": "11:30", "end": "12:15", "a": "Meeting" },
+      { "t": "19:00", "a": "Ministry 2 books" },
+      { "t": "19:30", "end": "20:00", "a": "Bible reading 3ch" },
+      { "t": "21:00", "a": "Teeth & bed" },
+      { "t": "21:15", "a": "Non fiction" },
+      { "t": "21:45", "a": "Ministry 2 books" },
+      { "t": "22:00", "a": "Light off" }
+    ],
+    "lordsDay": [
+      { "t": "04:30", "a": "Wake up & shower" },
+      { "t": "04:45", "a": "Prayer & Bible reading 3ch" },
+      { "t": "05:15", "a": "Supper prep" },
+      { "t": "05:45", "a": "Leave for Supper" },
+      { "t": "06:00", "a": "Supper" },
+      { "t": "07:00", "a": "Impressions" },
+      { "t": "07:30", "a": "Workout & shower" },
+      { "t": "08:15", "a": "Commitments & goals" },
+      { "t": "08:30", "a": "Breakfast" },
+      { "t": "09:00", "a": "House review" },
+      { "t": "09:15", "a": "Ministry reading 3 books" },
+      { "t": "09:45", "a": "Piano" },
+      { "t": "10:45", "a": "Travel to meeting" },
+      { "t": "11:30", "end": "12:15", "a": "Meeting" },
+      { "t": "19:00", "a": "Ministry 2 books" },
+      { "t": "19:30", "end": "20:00", "a": "Bible reading 3ch" },
+      { "t": "21:00", "a": "Teeth & bed" },
+      { "t": "21:15", "a": "Non fiction" },
+      { "t": "21:45", "a": "Ministry 2 books" },
+      { "t": "22:00", "a": "Light off" }
+    ]
+  }
+}
